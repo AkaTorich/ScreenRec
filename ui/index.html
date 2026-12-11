@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScreenRec — Screen Recorder</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/frame.css">
+<link rel="stylesheet" href="css/controls.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/effects.css">
+<link rel="stylesheet" href="css/rec.css">
+</head>
+<body class="idle">
+
+<div id="frame">
+  <header id="titlebar" data-tauri-drag-region>
+    <div class="tb-logo">
+      <svg viewBox="0 0 30 20"><g class="lp"><polyline points="7,3 3,3 3,17 7,17"/><polyline points="23,3 27,3 27,17 23,17"/><circle cx="15" cy="10" r="4.4"/></g><g class="lc"><polyline points="7,3 3,3 3,17 7,17"/><polyline points="23,3 27,3 27,17 23,17"/><circle cx="15" cy="10" r="4.4"/></g><g><polyline points="7,3 3,3 3,17 7,17"/><polyline points="23,3 27,3 27,17 23,17"/><circle cx="15" cy="10" r="4.4"/></g></svg>
+    </div>
+    <div class="tb-title"><span class="disp idle" data-text="SCREENREC">SCREENREC</span><span class="tb-sub">// CAPTURE · RECORD</span></div>
+    <div class="tb-deco"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="win-btns">
+      <button class="wbtn min" id="btnMin" title="Minimize"><svg viewBox="0 0 12 12"><line x1="1" y1="9" x2="11" y2="9"/></svg></button>
+      <button class="wbtn max" id="btnMax" title="Maximize"><svg viewBox="0 0 12 12"><rect class="enlarge" x="1.5" y="1.5" width="9" height="9"/><g class="restore"><rect x="1.5" y="4" width="6.5" height="6.5"/><polyline points="4,2 10,2 10,8"/></g></svg></button>
+      <button class="wbtn close" id="btnClose" title="Close"><svg viewBox="0 0 12 12"><line x1="1.5" y1="1.5" x2="10.5" y2="10.5"/><line x1="10.5" y1="1.5" x2="1.5" y2="10.5"/></svg></button>
+    </div>
+  </header>
+
+  <nav id="toolbar">
+    <button class="cbtn p recbtn" id="btnRec" title="Start recording (F9)"><span><i class="dot"></i>REC</span></button>
+    <button class="cbtn c" id="btnPause" title="Pause / resume (F10)" disabled><span id="pauseLabel">PAUSE</span></button>
+    <button class="cbtn y" id="btnStop" title="Stop (F9)" disabled><span><i class="sq"></i>STOP</span></button>
+    <div class="tb-sep"></div>
+    <button class="cbtn arrow c" id="btnFolder"><span>OPEN FOLDER</span></button>
+    <div class="grow"></div>
+    <span class="keys"><b>F9</b> REC / STOP <b>F10</b> PAUSE</span>
+    <span class="flabel">SOURCE</span>
+    <div id="selMonitor"></div>
+  </nav>
+
+  <main id="main">
+    <section class="panel" id="stagePanel">
+      <div class="pin">
+        <div class="subbar">
+          <div class="heading">SCREEN <span class="count" id="monName">—</span></div>
+          <div class="grow"></div>
+          <div class="totals" id="geom"></div>
+        </div>
+
+        <div id="stage">
+          <div id="view">
+            <img id="shot" alt="">
+            <div class="vf"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+            <div class="grid3"></div>
+            <div class="badge" id="badge"><i></i><span id="badgeText">REC</span></div>
+            <div class="nosig" id="noSig"><span class="disp idle" data-text="NO SIGNAL">NO SIGNAL</span></div>
+            <div id="countdown"><span class="disp" id="cdNum" data-text=""></span></div>
+          </div>
+        </div>
+
+        <div class="readouts">
+          <div class="ro time">
+            <div class="ro-cap">TIME</div>
+            <div class="ro-val"><span class="disp" id="rTime" data-text="00:00:00">00:00:00</span></div>
+            <div class="ro-sub" id="rTimeSub">READY</div>
+          </div>
+          <div class="ro out">
+            <div class="ro-cap">FILE SIZE</div>
+            <div class="ro-val"><span class="disp pink" id="rSize" data-text="0.0">0.0</span><span class="ro-unit" id="rSizeUnit">MB</span></div>
+            <div class="ro-sub" id="rSizeSub"></div>
+          </div>
+          <div class="ro src">
+            <div class="ro-cap">FRAMES</div>
+            <div class="ro-val"><span class="disp" id="rFps" data-text="0">0</span><span class="ro-unit">FPS</span></div>
+            <div class="ro-sub" id="rFpsSub"></div>
+          </div>
+        </div>
+
+        <div class="meters">
+          <div class="mrow" id="mSys"><span class="mlabel">SYSTEM</span><div class="vu"><i></i><b></b></div><span class="mdev" id="devOut"></span></div>
+          <div class="mrow" id="mMic"><span class="mlabel">MIC</span><div class="vu"><i></i><b></b></div><span class="mdev" id="devIn"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel pink" id="side">
+      <div class="pin">
+        <div class="side-scroll">
+          <section class="settings" id="settings">
+            <div class="cap">SETTINGS</div>
+            <div class="srow"><span class="slabel">FRAME RATE</span><div id="selFps"></div></div>
+            <div class="srow"><span class="slabel">QUALITY</span><div id="selQuality"></div></div>
+            <div class="srow"><span class="slabel">RESOLUTION</span><div id="selHeight"></div></div>
+            <div class="srow"><span class="slabel">FORMAT</span><div id="selFormat"></div></div>
+            <div class="srow"><span class="slabel">SYSTEM SOUND</span><div id="selSys"></div></div>
+            <div class="srow"><span class="slabel">MICROPHONE</span><div id="selMic"></div></div>
+            <div class="srow"><span class="slabel">CURSOR</span><div id="selCursor"></div></div>
+            <div class="srow"><span class="slabel">COUNTDOWN</span><div id="selDelay"></div></div>
+            <div class="srow"><span class="slabel">WINDOW</span><div id="selHide"></div></div>
+            <div class="srow out"><span class="slabel">SAVE TO</span><div class="outpath" id="outPath"></div></div>
+            <div class="srow out-btns"><span class="slabel"></span><button class="cbtn sm c" id="btnOutChoose"><span>CHOOSE</span></button><button class="cbtn sm" id="btnOutDefault"><span>DEFAULT</span></button></div>
+          </section>
+
+          <section class="filebox" id="recs">
+            <div class="cap">RECORDINGS <span class="v" id="recCount">0</span></div>
+            <div class="notes" id="notes"></div>
+            <div id="recList"></div>
+            <div class="d-empty" id="recEmpty"><div class="hex"></div><span>NO RECORDINGS YET</span></div>
+            <div class="d-actions" id="recActions"><button class="cbtn sm y" id="btnPlay"><span>PLAY</span></button><button class="cbtn sm c" id="btnReveal"><span>SHOW IN FOLDER</span></button></div>
+          </section>
+        </div>
+        <div class="prism" id="prism"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer id="statusbar">
+    <div class="sb-left">
+      <span class="sb-cap">ENCODER</span>
+      <div class="cprog" id="sbProg"><div class="fill"></div></div>
+    </div>
+    <div class="sb-notch"></div>
+    <span class="sb-pct" id="sbPct">0%</span>
+    <div class="sb-text" id="sbText"></div>
+    <div class="sb-grow"></div>
+    <div class="grip" id="grip"></div>
+  </footer>
+</div>
+
+<svg id="edge" aria-hidden="true">
+  <polygon class="e-glow"/>
+  <polygon class="e-p"/>
+  <polygon class="e-c"/>
+  <polygon class="e-y"/>
+  <polyline class="acc-p" id="accP"/>
+  <polyline class="acc-c" id="accC"/>
+  <polyline class="acc-y" id="accY"/>
+</svg>
+
+<div class="rz n" data-dir="North"></div>
+<div class="rz s" data-dir="South"></div>
+<div class="rz w" data-dir="West"></div>
+<div class="rz e" data-dir="East"></div>
+<div class="rz nw" data-dir="NorthWest"></div>
+<div class="rz ne" data-dir="NorthEast"></div>
+<div class="rz sw" data-dir="SouthWest"></div>
+<div class="rz se" data-dir="SouthEast"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

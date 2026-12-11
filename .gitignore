@@ -1,0 +1,6 @@
+# Rust and Tauri build output — rebuilt
+/target/
+# schemas Tauri generates on every build
+/gen/
+__pycache__/
+*.pyc
