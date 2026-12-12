@@ -168,3 +168,6 @@ body:not(.idle) #selMonitor { opacity: .45; pointer-events: none; }
 #notes { margin-bottom: 10px; }
 .note.ok { color: var(--cyan); background: rgba(5, 217, 232, .08); }
 .note.ok::before { background: var(--cyan); }
+
+/* long device lists (ASIO cards with many inputs) scroll inside the menu */
+.cs-list { max-height: min(60vh, 460px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--cyan) transparent; }

@@ -29,6 +29,7 @@ export function makeSelect(root, items, value, onChange) {
       o.classList.toggle('hot', i === hot);
       o.setAttribute('aria-selected', String(i === cur));
     });
+    if (open && opts[hot]) opts[hot].scrollIntoView({ block: 'nearest' });
   }
 
   function place() {

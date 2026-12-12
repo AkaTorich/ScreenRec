@@ -24,9 +24,10 @@ fn list_monitors() -> Vec<capture::Monitor> {
     capture::monitors()
 }
 
+/// Off the window thread: ASIO drivers are loaded one by one to read their channels.
 #[tauri::command]
-fn audio_devices() -> audio::Devices {
-    audio::devices()
+async fn audio_devices() -> audio::Devices {
+    std::thread::spawn(audio::devices).join().unwrap_or_default()
 }
 
 #[tauri::command]

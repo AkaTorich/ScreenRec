@@ -21,6 +21,8 @@ const settings = {
   format: 'mp4',
   systemAudio: true,
   mic: false,
+  sysDevice: '',
+  micDevice: '',
   cursor: true,
   delay: 3,
   hide: false,
@@ -56,8 +58,63 @@ bind('selFormat', 'format', [
   { value: 'mp4', label: 'MP4 · H.264 + AAC', short: 'MP4' },
   { value: 'mkv', label: 'MKV · SURVIVES A CRASH', short: 'MKV' },
 ]);
-bind('selSys', 'systemAudio', onOff('RECORD'), paintMeters);
-bind('selMic', 'mic', onOff('RECORD'), paintMeters);
+
+// ── sound devices: one list per source — OFF, the default, Windows devices, ASIO channels ──
+// ids: '' default, 'o:<name>' output loopback, 'w:<name>' Windows input, 'a:<l>:<r>:<driver>' ASIO inputs
+let devs = { outputs: [], inputs: [], asio: [] };
+const up = (t) => String(t).toUpperCase();
+function asioItems() {
+  const out = [];
+  for (const card of devs.asio || []) {
+    const n = card.inputs.length;
+    const head = `ASIO · ${up(card.name)}`;
+    for (let i = 0; i + 1 < n; i += 2) {
+      out.push({ value: `a:${i}:${i + 1}:${card.name}`, label: `${head} · ${up(card.inputs[i])} + ${up(card.inputs[i + 1])}`, short: `ASIO · ${up(card.inputs[i])} + ${up(card.inputs[i + 1])}` });
+    }
+    for (let i = 0; i < n; i++) {
+      out.push({ value: `a:${i}:${i}:${card.name}`, label: `${head} · ${up(card.inputs[i])}`, short: `ASIO · ${up(card.inputs[i])}` });
+    }
+  }
+  return out;
+}
+function deviceSelect(id, onKey, devKey, items) {
+  const cur = settings[onKey] ? settings[devKey] : 'off';
+  // a device that is gone falls back to the default
+  if (cur !== 'off' && !items.some((it) => it.value === cur)) {
+    settings[devKey] = '';
+  }
+  $(id).replaceChildren();
+  selects[devKey] = makeSelect($(id), [{ value: 'off', label: 'OFF' }, ...items], settings[onKey] ? settings[devKey] : 'off', (v) => {
+    settings[onKey] = v !== 'off';
+    if (v !== 'off') settings[devKey] = v;
+    save();
+    paintMeters();
+    paintIdle();
+  });
+}
+function buildSoundSelects() {
+  deviceSelect('selSys', 'systemAudio', 'sysDevice', [
+    { value: '', label: `DEFAULT OUTPUT · ${up(devs.output || 'NONE')}`, short: 'DEFAULT OUTPUT' },
+    ...devs.outputs.map((n) => ({ value: `o:${n}`, label: `OUTPUT · ${up(n)}`, short: up(n) })),
+    ...asioItems(),
+  ]);
+  deviceSelect('selMic', 'mic', 'micDevice', [
+    { value: '', label: `DEFAULT INPUT · ${up(devs.input || 'NONE')}`, short: 'DEFAULT INPUT' },
+    ...devs.inputs.map((n) => ({ value: `w:${n}`, label: `INPUT · ${up(n)}`, short: up(n) })),
+    ...asioItems(),
+  ]);
+  paintMeters();
+}
+function deviceName(id, isSys) {
+  if (!id) return isSys ? devs.output || 'NO OUTPUT DEVICE' : devs.input || 'NO MICROPHONE';
+  if (id.startsWith('a:')) {
+    const [, l, r, ...rest] = id.split(':');
+    const card = (devs.asio || []).find((c) => c.name === rest.join(':'));
+    const ch = (i) => (card && card.inputs[+i]) || `IN ${+i + 1}`;
+    return `ASIO ${rest.join(':')} · ${l === r ? ch(l) : `${ch(l)} + ${ch(r)}`}`;
+  }
+  return id.slice(2);
+}
 bind('selCursor', 'cursor', onOff('SHOW', 'HIDE'));
 bind('selDelay', 'delay', [{ value: 0, label: 'OFF' }, { value: 3, label: '3 SECONDS' }, { value: 5, label: '5 SECONDS' }]);
 bind('selHide', 'hide', [{ value: false, label: 'STAYS OPEN' }, { value: true, label: 'MINIMIZE ON REC' }]);
@@ -197,6 +254,10 @@ function paintIdle() {
 function paintMeters() {
   $('mSys').classList.toggle('off', !settings.systemAudio);
   $('mMic').classList.toggle('off', !settings.mic);
+  $('devOut').textContent = up(deviceName(settings.sysDevice, true));
+  $('devIn').textContent = up(deviceName(settings.micDevice, false));
+  $('devOut').title = $('devOut').textContent;
+  $('devIn').title = $('devIn').textContent;
 }
 function meter(el, v) {
   // decibel-like scale: −48 dB … 0 dB
@@ -250,6 +311,8 @@ async function begin() {
     quality: settings.quality,
     systemAudio: settings.systemAudio,
     mic: settings.mic,
+    sysDevice: settings.sysDevice,
+    micDevice: settings.micDevice,
     cursor: settings.cursor,
     format: settings.format,
     outDir: settings.outDir,
@@ -445,9 +508,8 @@ async function boot() {
   await step(0.42, 'FINDING SCREENS');
   await loadMonitors();
   await step(0.56, 'OPENING SOUND DEVICES');
-  const dev = (await invoke('audio_devices')) || {};
-  $('devOut').textContent = dev.output || 'NO OUTPUT DEVICE';
-  $('devIn').textContent = dev.input || 'NO MICROPHONE';
+  devs = { outputs: [], inputs: [], asio: [], ...((await invoke('audio_devices')) || {}) };
+  buildSoundSelects();
   defaultDir = (await invoke('default_dir')) || '';
   paintOut();
   await step(0.7, 'READING RECORDINGS');

@@ -19,7 +19,7 @@ use videosqueeze::codec::Frame;
 use videosqueeze::media::h264::{self, AvcConfig};
 use videosqueeze::mux::{AudioConfig, AudioOut, OutPacket, VideoConfig, VideoOut};
 
-use crate::audio::{self, Level, Source};
+use crate::audio::{self, Level, Pick, Source};
 use crate::capture::{self, Grabber};
 use crate::sink::{Clock, Container, Sink};
 use crate::yuv;
@@ -35,6 +35,11 @@ pub struct Settings {
     pub quality: String,
     pub system_audio: bool,
     pub mic: bool,
+    /// device ids, see `audio::Pick::parse`; empty — the default
+    #[serde(default)]
+    pub sys_device: String,
+    #[serde(default)]
+    pub mic_device: String,
     pub cursor: bool,
     /// mp4 / mkv
     pub format: String,
@@ -361,19 +366,20 @@ pub fn start(app: &AppHandle, rec: &Recorder, s: Settings) -> Result<Started, St
 
     let audio_thread = if want_audio {
         let (clock, stop, stats, sink, fail, notes) = (clock.clone(), stop.clone(), stats.clone(), sink.clone(), fail.clone(), notes.clone());
-        let (sys_on, mic_on) = (s.system_audio, s.mic);
+        let mut picks: Vec<(Pick, Arc<Level>, &'static str)> = Vec::new();
+        if s.system_audio {
+            picks.push((Pick::parse(&s.sys_device, true), stats.sys.clone(), "SYSTEM SOUND OFF"));
+        }
+        if s.mic {
+            picks.push((Pick::parse(&s.mic_device, false), stats.mic.clone(), "MICROPHONE OFF"));
+        }
         Some(thread::Builder::new().name("audio".into()).spawn(move || {
             let mut sources: Vec<Source> = Vec::new();
-            if sys_on {
-                match Source::open(true, stats.sys.clone()) {
+            let opened = audio::open_all(&picks.iter().map(|(p, l, _)| (p.clone(), l.clone())).collect::<Vec<_>>());
+            for (res, (_, _, off)) in opened.into_iter().zip(&picks) {
+                match res {
                     Ok(src) => sources.push(src),
-                    Err(e) => notes.lock().unwrap().push(format!("SYSTEM SOUND OFF: {e}")),
-                }
-            }
-            if mic_on {
-                match Source::open(false, stats.mic.clone()) {
-                    Ok(src) => sources.push(src),
-                    Err(e) => notes.lock().unwrap().push(format!("MICROPHONE OFF: {e}")),
+                    Err(e) => notes.lock().unwrap().push(format!("{off}: {e}")),
                 }
             }
             let mut aac = match (!sources.is_empty()).then(|| AacEncoder::new(audio::RATE, 2, 160_000)) {
